@@ -53,6 +53,11 @@ http://{{ .Values.opensearch.clusterName }}-{{ .Values.opensearch.nodeGroup }}:9
 {{- if and $exposed (not .Values.fess.adminPassword) (not .Values.fess.existingSecret) }}
 {{- fail "Set fess.adminPassword or fess.existingSecret before exposing Fess: otherwise the first visitor can log in as admin/admin" }}
 {{- end }}
+{{- range $key := list "adminPassword" "cipherKey" }}
+{{- if not (kindIs "string" (index $.Values.fess $key)) }}
+{{- fail (printf "fess.%s must be a string: quote it, or pass it with --set-string" $key) }}
+{{- end }}
+{{- end }}
 {{- if gt (len .Values.fess.adminPassword) 72 }}
 {{- fail "fess.adminPassword must be at most 72 bytes" }}
 {{- end }}

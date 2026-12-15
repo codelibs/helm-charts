@@ -50,27 +50,22 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+        {{- if .Values.opensearch.enabled }}
+        # Only for the bundled OpenSearch. An external one may need TLS settings or
+        # permissions that Fess has and this check does not.
         - name: wait-for-search-engine
           image: {{ include "fess.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command:
-            - bash
+            - sh
             - -c
             - |
-              args=()
-              if [ -n "${SEARCH_ENGINE_USERNAME}" ]; then
-                args+=(-u "${SEARCH_ENGINE_USERNAME}:${SEARCH_ENGINE_PASSWORD}")
-              fi
-              until curl -fsS -o /dev/null --max-time 10 "${args[@]}" "${SEARCH_ENGINE_HTTP_URL}/_cluster/health?wait_for_status=yellow&timeout=5s"; do
-                echo "Waiting for ${SEARCH_ENGINE_HTTP_URL}"
+              url="{{ include "fess.searchEngineUrl" . }}"
+              until curl -fsS -o /dev/null --max-time 10 "${url}/_cluster/health?wait_for_status=yellow&timeout=5s"; do
+                echo "Waiting for ${url}"
                 sleep 5
               done
-          env:
-            {{- include "fess.searchEngineEnv" . | nindent 12 }}
-          {{- with .Values.fess.extraVolumeMounts }}
-          volumeMounts:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
+        {{- end }}
       containers:
         # The entrypoint needs root; it starts Fess itself as the fess user.
         - name: fess

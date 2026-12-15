@@ -28,6 +28,8 @@ helm install fess charts/fess --namespace fess --create-namespace
 ## Releasing
 
 1. Set `version` in `charts/<chart>/Chart.yaml` and merge it into `main`.
+
+   For a new Fess version, also update `appVersion`, `opensearch.image.tag` in `values.yaml`, the OpenSearch chart version in `dependencies` (then run `helm dependency update charts/fess`), and the versions named in the READMEs.
 2. Push the tag `<chart>-<version>`, e.g. `fess-0.1.0`. The release workflow publishes the chart and refuses to overwrite a published version.
 
 ## License

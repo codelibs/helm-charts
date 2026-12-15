@@ -7,6 +7,7 @@ Deploys [Fess](https://fess.codelibs.org/) 15.10 on Kubernetes, with a single-no
 - Kubernetes 1.25 or later and Helm 3.8 or later
 - A default StorageClass, or `persistence.storageClass` and `opensearch.persistence.storageClass`
 - About 4 GiB of free memory for the two pods
+- A namespace that allows containers running as root: the Fess entrypoint needs it (a `restricted` Pod Security level rejects the chart)
 - `vm.max_map_count` of 262144 or more on the nodes. By default a **privileged** init container sets it; if your cluster does not allow that, configure the nodes yourself and set `opensearch.sysctlInit.enabled=false`
 
 ## Install
@@ -37,7 +38,7 @@ fess:
   existingSecret: fess-secrets
 ```
 
-`fess.adminPassword` and `fess.cipherKey` take the same two values directly.
+`fess.adminPassword` and `fess.cipherKey` take the same two values directly. They are strings: quote them in a values file, or use `--set-string`.
 
 - The admin password applies only when Fess creates its user index. Changing it later has no effect; change the password in the admin UI.
 - The cipher key (16, 24 or 32 bytes) encrypts stored secrets. Without it Fess uses the key shipped in its distribution, which is public. Keep it safe and do not change it: secrets already stored could no longer be decrypted.
@@ -97,6 +98,8 @@ searchEngine:
   username: fess
   existingSecret: fess-search-engine   # key "password"
 ```
+
+Fess exits and is restarted while it cannot reach the cluster. For a certificate signed by a private CA, mount it with `fess.extraVolumes` and `fess.extraVolumeMounts` and point Fess's `search_engine.http.ssl.certificate_authorities` setting at it, e.g. through `FESS_CONFIG_SEARCH_ENGINE_HTTP_SSL_CERTIFICATE_AUTHORITIES`.
 
 The OpenSearch needs the Fess plugins (the ones in the `fess-opensearch` image), and `searchEngine.dictionaryPath` has to equal its `configsync.config_path`.
 
