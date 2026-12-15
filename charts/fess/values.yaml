@@ -1,0 +1,169 @@
+# Default values for the Fess chart.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/codelibs/fess
+  # Defaults to the chart's appVersion. Fess images have no floating tags.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+fess:
+  # JVM heap of the Fess web application. The crawler, suggest and thumbnail jobs
+  # run as separate JVMs, so the pod needs noticeably more memory than this.
+  heapSize: 1g
+  # Initial password of the "admin" user, at most 72 bytes. It applies only when Fess
+  # creates its user index, that is on the first start. Empty means "admin", which
+  # Fess asks you to change at the first login.
+  # Required when the service is exposed (ingress, NodePort or LoadBalancer).
+  adminPassword: ""
+  # Key that Fess uses to encrypt stored secrets: 16, 24 or 32 bytes. Set it before
+  # the first start and never change it afterwards. Empty means the key shipped
+  # in the Fess distribution, which is public.
+  cipherKey: ""
+  # Use an existing Secret instead of adminPassword and cipherKey. It must hold the
+  # keys "admin-password" and/or "cipher-key".
+  existingSecret: ""
+  # Plugins to install at startup, as name:version
+  # (e.g. "fess-ds-wikipedia:15.10.0"). The pod needs access to maven.codelibs.org.
+  plugins: []
+  # Extra JVM options. Do not put -Xms/-Xmx or secrets here.
+  javaOpts: ""
+  extraEnv: []
+  extraEnvFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+# The search engine Fess connects to when opensearch.enabled is false.
+searchEngine:
+  # e.g. https://opensearch.example.com:9200
+  url: ""
+  # "default" for an OpenSearch with the Fess plugins, "vanilla" or "aws" without them.
+  type: ""
+  username: ""
+  password: ""
+  # Existing Secret holding the key "password"; takes precedence over password.
+  existingSecret: ""
+  # Has to equal configsync.config_path of the external OpenSearch.
+  dictionaryPath: /usr/share/opensearch/config/dictionary/
+
+persistence:
+  # Keeps the settings saved in the admin UI (system.properties) and the files Fess
+  # writes at run time, such as thumbnails. Without it they are lost with the pod.
+  enabled: true
+  size: 5Gi
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  existingClaim: ""
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: fess.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+serviceAccount:
+  create: false
+  name: ""
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+terminationGracePeriodSeconds: 60
+
+# Image of the init containers that prepare volume permissions.
+initImage:
+  repository: busybox
+  tag: "1.37"
+
+networkPolicy:
+  # Lets only the Fess and OpenSearch pods of this release reach the bundled
+  # OpenSearch, which has no authentication. It takes effect only if the cluster's
+  # network plugin enforces NetworkPolicy.
+  enabled: true
+
+# The bundled single-node OpenSearch (https://github.com/opensearch-project/helm-charts).
+# It runs the fess-opensearch image, which carries the plugins Fess needs, with the
+# security plugin disabled: use it inside the cluster only.
+opensearch:
+  enabled: true
+  # The Service is named <clusterName>-<nodeGroup>, so install one release per
+  # namespace. If you change clusterName, change masterService, cluster.name and the
+  # volume name used below with it.
+  clusterName: fess-search
+  nodeGroup: master
+  masterService: fess-search-master
+  singleNode: true
+  enableServiceLinks: false
+  replicas: 1
+  protocol: http
+  image:
+    repository: ghcr.io/codelibs/fess-opensearch
+    tag: "3.10.1"
+  config:
+    opensearch.yml: |
+      cluster.name: fess-search
+      network.host: 0.0.0.0
+      configsync.config_path: /usr/share/opensearch/config/dictionary
+  securityConfig:
+    enabled: false
+  extraEnvs:
+    - name: DISABLE_INSTALL_DEMO_CONFIG
+      value: "true"
+    - name: DISABLE_SECURITY_PLUGIN
+      value: "true"
+  opensearchJavaOpts: "-Xms1g -Xmx1g"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+  persistence:
+    enabled: true
+    size: 8Gi
+    image: busybox
+    imageTag: "1.37"
+  # OpenSearch needs vm.max_map_count >= 262144. This privileged init container sets
+  # it on the node; disable it if the nodes are already configured.
+  sysctlInit:
+    enabled: true
+    image: busybox
+    imageTag: "1.37"
+  # Dictionaries are kept in a sub path of the data volume, named <clusterName>-<nodeGroup>.
+  extraInitContainers:
+    - name: dictionary-dir
+      image: busybox:1.37
+      command:
+        - sh
+        - -c
+        - mkdir -p /data/dictionary && chown -R 1000:1000 /data/dictionary
+      securityContext:
+        runAsUser: 0
+      volumeMounts:
+        - name: fess-search-master
+          mountPath: /data
+  extraVolumeMounts:
+    - name: fess-search-master
+      mountPath: /usr/share/opensearch/config/dictionary
+      subPath: dictionary

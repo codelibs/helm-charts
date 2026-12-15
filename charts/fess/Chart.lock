@@ -1,0 +1,6 @@
+dependencies:
+- name: opensearch
+  repository: https://opensearch-project.github.io/helm-charts/
+  version: 3.11.0
+digest: sha256:ea31c00b2855244d57cea015e2f9eecf2759672f8b402bbe9d7608cb714e7c35
+generated: "2026-12-16T06:02:02.599029+09:00"

@@ -1,0 +1,144 @@
+# Fess Helm Chart
+
+Deploys [Fess](https://fess.codelibs.org/) 15.10 on Kubernetes, with a single-node OpenSearch by default.
+
+## Requirements
+
+- Kubernetes 1.25 or later and Helm 3.8 or later
+- A default StorageClass, or `persistence.storageClass` and `opensearch.persistence.storageClass`
+- About 4 GiB of free memory for the two pods
+- `vm.max_map_count` of 262144 or more on the nodes. By default a **privileged** init container sets it; if your cluster does not allow that, configure the nodes yourself and set `opensearch.sysctlInit.enabled=false`
+
+## Install
+
+```bash
+helm install fess oci://ghcr.io/codelibs/charts/fess --version 0.1.0 --namespace fess --create-namespace
+kubectl -n fess rollout status deployment/fess --timeout=15m
+kubectl -n fess port-forward service/fess 8080:8080
+```
+
+Open http://localhost:8080/ to search and http://localhost:8080/admin to administer. The first login is `admin` / `admin`, and Fess asks you to change the password.
+
+## Before using it in production
+
+Set the initial admin password and the cipher key **before the first start**. Put them in a Secret:
+
+```bash
+kubectl create namespace fess
+kubectl -n fess create secret generic fess-secrets \
+  --from-literal=admin-password="$(openssl rand -base64 18)" \
+  --from-literal=cipher-key="$(openssl rand -hex 16)"
+```
+
+and name it in your values file:
+
+```yaml
+fess:
+  existingSecret: fess-secrets
+```
+
+`fess.adminPassword` and `fess.cipherKey` take the same two values directly.
+
+- The admin password applies only when Fess creates its user index. Changing it later has no effect; change the password in the admin UI.
+- The cipher key (16, 24 or 32 bytes) encrypts stored secrets. Without it Fess uses the key shipped in its distribution, which is public. Keep it safe and do not change it: secrets already stored could no longer be decrypted.
+
+The chart refuses to expose Fess (ingress, `NodePort`, `LoadBalancer`) while neither `fess.adminPassword` nor `fess.existingSecret` is set.
+
+### Ingress
+
+```yaml
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: fess.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: fess-tls
+      hosts:
+        - fess.example.com
+fess:
+  existingSecret: fess-secrets
+  extraEnv:
+    # Behind a TLS-terminating proxy, mark the session cookie Secure and name the public origin.
+    - name: FESS_CONFIG_SESSION_COOKIE_SECURE
+      value: "true"
+    - name: FESS_CONFIG_THEME_API_CSRF_SERVER_ORIGINS
+      value: "https://fess.example.com"
+```
+
+## The bundled OpenSearch
+
+It is one node of the [official OpenSearch chart](https://github.com/opensearch-project/helm-charts) running [`ghcr.io/codelibs/fess-opensearch`](https://github.com/codelibs/docker-fess), **with the security plugin disabled**: anything that can reach port 9200 can read and change all data. Do not expose it. The chart adds a NetworkPolicy that admits only the Fess and OpenSearch pods; it works only if your cluster's network plugin enforces NetworkPolicy.
+
+A single node has no redundancy. Take snapshots or back up its volume, or use an OpenSearch cluster you operate yourself.
+
+Values of the OpenSearch chart can be set under `opensearch`, for example:
+
+```yaml
+opensearch:
+  opensearchJavaOpts: "-Xms4g -Xmx4g"
+  resources:
+    requests:
+      memory: 8Gi
+  persistence:
+    size: 100Gi
+```
+
+## Using an external OpenSearch
+
+```yaml
+opensearch:
+  enabled: false
+searchEngine:
+  url: https://opensearch.example.com:9200
+  username: fess
+  existingSecret: fess-search-engine   # key "password"
+```
+
+The OpenSearch needs the Fess plugins (the ones in the `fess-opensearch` image), and `searchEngine.dictionaryPath` has to equal its `configsync.config_path`.
+
+Without the Fess plugins, set `searchEngine.type` to `vanilla` (or `aws` for Amazon OpenSearch Service). The cluster still needs the analysis plugins and k-NN, and you lose the dictionary administration, near-duplicate detection and result collapsing. See [`compose/vanilla`](https://github.com/codelibs/docker-fess/tree/main/compose/vanilla) for an example.
+
+## What is kept
+
+| Data | Where | Survives a pod restart |
+|------|-------|------------------------|
+| Indexed documents, crawl settings, users, logs | OpenSearch volume | yes |
+| Settings saved in the admin UI (General, etc.), thumbnails | Fess volume (`persistence`) | yes |
+| Plugins and themes installed from the admin UI | container file system | **no** |
+
+List plugins in `fess.plugins` so that they are installed at every start. A plugin that fails to download is only logged.
+
+Fess runs as a single instance; the chart has no replica setting.
+
+## Upgrade and uninstall
+
+Read the [Fess upgrade notes](https://github.com/codelibs/docker-fess/blob/main/UPGRADING.md) and back up OpenSearch before moving to a new Fess version.
+
+`helm uninstall fess -n fess` removes the Fess volume. The volume of the OpenSearch StatefulSet stays; delete its PersistentVolumeClaim to remove the data.
+
+## A second release
+
+The OpenSearch Service has a fixed name, so install one release per namespace.
+
+## Main values
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `fess.heapSize` | `1g` | Heap of the Fess web application; crawler jobs use additional memory |
+| `fess.adminPassword` | `""` | Initial `admin` password |
+| `fess.cipherKey` | `""` | Encryption key for stored secrets |
+| `fess.existingSecret` | `""` | Secret with `admin-password` and/or `cipher-key` |
+| `fess.plugins` | `[]` | Plugins to install at startup (`name:version`) |
+| `fess.javaOpts` | `""` | Extra JVM options |
+| `fess.extraEnv`, `fess.extraEnvFrom` | `[]` | Extra environment variables, e.g. `FESS_CONFIG_*` |
+| `persistence.enabled`, `persistence.size` | `true`, `5Gi` | Fess volume |
+| `ingress.enabled` | `false` | Create an Ingress |
+| `resources` | requests `500m` / `2Gi` | Fess pod resources |
+| `networkPolicy.enabled` | `true` | Restrict access to the bundled OpenSearch |
+| `opensearch.enabled` | `true` | Deploy the bundled OpenSearch |
+
+See [values.yaml](values.yaml) for all of them.

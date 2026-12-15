@@ -1,0 +1,28 @@
+{{- if and .Values.opensearch.enabled .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "fess.fullname" . }}-search-engine
+  labels:
+    {{- include "fess.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.opensearch.nameOverride | default "opensearch" }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "fess.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: 9200
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .Values.opensearch.nameOverride | default "opensearch" }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}

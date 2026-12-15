@@ -1,0 +1,177 @@
+{{- include "fess.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fess.fullname" . }}
+  labels:
+    {{- include "fess.labels" . | nindent 4 }}
+spec:
+  # One instance only: every Fess instance runs its own scheduler and writes its own settings.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "fess.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "fess.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      # A Service named "fess" would otherwise set FESS_PORT=tcp://..., which the image
+      # reads as the port to listen on.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "fess.serviceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        # Fess runs as uid 1001. It reads /opt/fess/system.properties before the packaged
+        # one, so the settings saved in the admin UI stay on the volume.
+        - name: init-volume
+          image: "{{ .Values.initImage.repository }}:{{ .Values.initImage.tag }}"
+          command:
+            - sh
+            - -c
+            - mkdir -p /data/conf /data/var && touch /data/conf/system.properties && chown -R 1001:1001 /data/conf /data/var
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        - name: wait-for-search-engine
+          image: {{ include "fess.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - bash
+            - -c
+            - |
+              args=()
+              if [ -n "${SEARCH_ENGINE_USERNAME}" ]; then
+                args+=(-u "${SEARCH_ENGINE_USERNAME}:${SEARCH_ENGINE_PASSWORD}")
+              fi
+              until curl -fsS -o /dev/null --max-time 10 "${args[@]}" "${SEARCH_ENGINE_HTTP_URL}/_cluster/health?wait_for_status=yellow&timeout=5s"; do
+                echo "Waiting for ${SEARCH_ENGINE_HTTP_URL}"
+                sleep 5
+              done
+          env:
+            {{- include "fess.searchEngineEnv" . | nindent 12 }}
+          {{- with .Values.fess.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      containers:
+        # The entrypoint needs root; it starts Fess itself as the fess user.
+        - name: fess
+          image: {{ include "fess.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "fess.searchEngineEnv" . | nindent 12 }}
+            - name: FESS_DICTIONARY_PATH
+              value: {{ .Values.opensearch.enabled | ternary "/usr/share/opensearch/config/dictionary/" .Values.searchEngine.dictionaryPath | quote }}
+            - name: FESS_HEAP_SIZE
+              value: {{ .Values.fess.heapSize | quote }}
+            {{- with .Values.fess.javaOpts }}
+            - name: FESS_JAVA_OPTS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.fess.plugins }}
+            - name: FESS_PLUGINS
+              value: {{ join " " . | quote }}
+            {{- end }}
+            {{- if or .Values.fess.adminPassword .Values.fess.existingSecret }}
+            - name: FESS_CONFIG_INDEX_USER_INITIAL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.fess.existingSecret | default (include "fess.fullname" .) }}
+                  key: admin-password
+                  {{- if not (or .Values.ingress.enabled (ne .Values.service.type "ClusterIP")) }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- if or .Values.fess.cipherKey .Values.fess.existingSecret }}
+            - name: FESS_CONFIG_APP_CIPHER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.fess.existingSecret | default (include "fess.fullname" .) }}
+                  key: cipher-key
+                  {{- if .Values.fess.existingSecret }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- with .Values.fess.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.fess.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          # Fess creates its indices on the first start, which takes a few minutes.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          # Not ready while the search engine is unreachable.
+          readinessProbe:
+            httpGet:
+              path: /api/v2/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 10
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /opt/fess
+              subPath: conf
+            - name: data
+              mountPath: /var/lib/fess
+              subPath: var
+            {{- with .Values.fess.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "fess.fullname" .) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- with .Values.fess.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

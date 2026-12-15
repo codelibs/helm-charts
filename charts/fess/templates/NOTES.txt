@@ -1,0 +1,25 @@
+Fess {{ .Chart.AppVersion }} is being deployed. The first start takes a few minutes.
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "fess.fullname" . }} --timeout=15m
+
+{{- if .Values.ingress.enabled }}
+
+URL:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else }}
+
+Open it through a port forward, then visit http://localhost:8080/ (admin UI: /admin):
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "fess.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+{{- if not (or .Values.fess.adminPassword .Values.fess.existingSecret) }}
+
+WARNING: the initial login is admin / admin. Log in and change the password now.
+{{- end }}
+{{- if not (or .Values.fess.cipherKey .Values.fess.existingSecret) }}
+
+WARNING: no cipher key is set, so Fess encrypts stored secrets with the public key shipped
+in its distribution. For production use set fess.cipherKey before the first start.
+{{- end }}
