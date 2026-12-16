@@ -105,6 +105,17 @@ The OpenSearch needs the Fess plugins (the ones in the `fess-opensearch` image),
 
 Without the Fess plugins, set `searchEngine.type` to `vanilla` (or `aws` for Amazon OpenSearch Service). The cluster still needs the analysis plugins and k-NN, and you lose the dictionary administration, near-duplicate detection and result collapsing. See [`compose/vanilla`](https://github.com/codelibs/docker-fess/tree/main/compose/vanilla) for an example.
 
+## Thumbnails
+
+The default image has no tools to make thumbnails of images, PDF and Office files, so among crawled documents only HTML pages can get one. For the others, use the Ubuntu-based image of the same Fess version, which is larger:
+
+```yaml
+image:
+  tag: "15.10.0-noble"
+```
+
+This tag replaces the chart's default, so change it when you move to a newer Fess. To show thumbnails in search results, also enable "Show Thumbnail" in the admin UI (System > General).
+
 ## What is kept
 
 | Data | Where | Survives a pod restart |
