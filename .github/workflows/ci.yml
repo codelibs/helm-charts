@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Build dependencies
+        run: |
+          helm repo add opensearch https://opensearch-project.github.io/helm-charts/
+          helm dependency build charts/fess
+      - name: Lint and validate
+        run: |
+          helm lint --strict charts/fess
+          helm template fess charts/fess > rendered.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary < rendered.yaml
+      - name: Refuse to expose the default admin login
+        run: |
+          if helm template fess charts/fess --set ingress.enabled=true > /dev/null 2>&1; then
+            echo "The chart rendered an Ingress while the admin login was still the default." >&2
+            exit 1
+          fi
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      - name: Install
+        run: |
+          LOGIN="$(openssl rand -hex 16)"
+          echo "::add-mask::${LOGIN}"
+          echo "LOGIN=${LOGIN}" >> "${GITHUB_ENV}"
+          helm install fess charts/fess --namespace fess --create-namespace \
+            --set-string fess.adminPassword="${LOGIN}"
+          kubectl -n fess rollout status statefulset/fess-search-master --timeout=10m
+          kubectl -n fess rollout status deployment/fess --timeout=15m
+      - name: Smoke test
+        run: |
+          kubectl -n fess exec deploy/fess -c fess -- curl -fsS http://localhost:8080/api/v2/health
+          printf '{"username":"admin","password":"%s"}' "${LOGIN}" |
+            kubectl -n fess exec -i deploy/fess -c fess -- curl -fsS -o /dev/null \
+              -H 'Content-Type: application/json' -H 'Origin: http://localhost:8080' \
+              --data-binary @- http://localhost:8080/api/v2/auth/login
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n fess get pods,pvc
+          kubectl -n fess describe pods
+          kubectl -n fess logs deploy/fess --all-containers --tail=200
+          kubectl -n fess logs statefulset/fess-search-master --all-containers --tail=200

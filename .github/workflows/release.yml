@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags: ["fess-*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REGISTRY_PATH: ghcr.io/codelibs/charts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Check the tag against Chart.yaml
+        run: |
+          version=$(helm show chart charts/fess | awk '$1 == "version:" {print $2}')
+          if [ "fess-${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match chart version ${version}." >&2
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+      - name: Log in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "${GH_TOKEN}" | helm registry login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+      - name: Refuse to overwrite a published version
+        run: |
+          if helm show chart "oci://${REGISTRY_PATH}/fess" --version "${VERSION}" > /dev/null 2>&1; then
+            echo "fess ${VERSION} is already published." >&2
+            exit 1
+          fi
+      - name: Package and push
+        run: |
+          helm repo add opensearch https://opensearch-project.github.io/helm-charts/
+          helm dependency build charts/fess
+          helm package charts/fess --destination dist
+          helm push "dist/fess-${VERSION}.tgz" "oci://${REGISTRY_PATH}"

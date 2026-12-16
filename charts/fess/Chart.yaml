@@ -1,0 +1,27 @@
+apiVersion: v2
+name: fess
+description: Fess, an open-source enterprise search server built on OpenSearch
+type: application
+version: 0.1.0
+appVersion: "15.10.0"
+kubeVersion: ">=1.25.0-0"
+home: https://fess.codelibs.org/
+icon: https://fess.codelibs.org/_static/assets/favicon/apple-touch-icon.png
+sources:
+  - https://github.com/codelibs/fess
+  - https://github.com/codelibs/docker-fess
+  - https://github.com/codelibs/helm-charts
+keywords:
+  - search
+  - enterprise-search
+  - full-text-search
+  - crawler
+  - opensearch
+maintainers:
+  - name: codelibs
+    url: https://github.com/codelibs
+dependencies:
+  - name: opensearch
+    version: 3.11.0
+    repository: https://opensearch-project.github.io/helm-charts/
+    condition: opensearch.enabled
