@@ -6,7 +6,7 @@ Deploys [Fess](https://fess.codelibs.org/) 15.10 on Kubernetes, with a single-no
 
 - Kubernetes 1.25 or later and Helm 3.8 or later
 - A default StorageClass, or `persistence.storageClass` and `opensearch.persistence.storageClass`
-- About 4 GiB of free memory for the two pods
+- About 4 GiB of free memory for the two pods; 6 GiB or more is recommended for crawling files
 - A namespace that allows containers running as root: the Fess entrypoint needs it (a `restricted` Pod Security level rejects the chart)
 - `vm.max_map_count` of 262144 or more on the nodes. By default a **privileged** init container sets it; if your cluster does not allow that, configure the nodes yourself and set `opensearch.sysctlInit.enabled=false`
 
@@ -96,7 +96,7 @@ opensearch:
 searchEngine:
   url: https://opensearch.example.com:9200
   username: fess
-  existingSecret: fess-search-engine   # key "password"
+  existingSecret: search-engine-credentials   # key "password"
 ```
 
 Fess exits and is restarted while it cannot reach the cluster. For a certificate signed by a private CA, mount it with `fess.extraVolumes` and `fess.extraVolumeMounts` and point Fess's `search_engine.http.ssl.certificate_authorities` setting at it, e.g. through `FESS_CONFIG_SEARCH_ENGINE_HTTP_SSL_CERTIFICATE_AUTHORITIES`.
@@ -133,6 +133,8 @@ Fess runs as a single instance; the chart has no replica setting.
 Read the [Fess upgrade notes](https://github.com/codelibs/docker-fess/blob/main/UPGRADING.md) and back up OpenSearch before moving to a new Fess version.
 
 `helm uninstall fess -n fess` removes the Fess volume. The volume of the OpenSearch StatefulSet stays; delete its PersistentVolumeClaim to remove the data.
+
+If you install again while that volume exists, Fess uses the data in it: the previous `admin` password stays in effect and a new `fess.adminPassword` is ignored. Set the same cipher key as before, or stored secrets can no longer be decrypted. Settings saved under System > General were on the Fess volume and have to be entered again.
 
 ## A second release
 
