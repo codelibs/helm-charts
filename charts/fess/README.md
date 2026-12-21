@@ -73,7 +73,7 @@ fess:
 Behind an ingress controller, Fess sees every client at the controller's address, so login attempts are counted together: too many failed logins from one client lock out everyone for 15 minutes. List the controller as a trusted proxy under `fess.extraEnv`, so that Fess counts by the client address the controller forwards:
 
 ```yaml
-    # Replace 10.244.0.10 with the address of your ingress controller Pod.
+    # Replace 10.244.0.10 with the address of your ingress controller Pod; list every Pod if there are several.
     - name: FESS_CONFIG_RATE_LIMIT_TRUSTED_PROXIES
       value: "127.0.0.1,::1,10.244.0.10"
 ```
