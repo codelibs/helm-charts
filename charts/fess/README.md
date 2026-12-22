@@ -49,7 +49,7 @@ The chart refuses to expose Fess (ingress, `NodePort`, `LoadBalancer`) while nei
 
 `podSecurityContext` applies to the Fess pod, `securityContext` to the `fess` container and `initSecurityContext` to its init containers. All three are empty by default. The OpenSearch pod has its own settings under `opensearch`.
 
-These settings work with Fess 15.10.0, both the default and the `-noble` image:
+Chart 0.1.0 does not have these values and ignores them without an error. With Fess 15.10.0 (the default and the `-noble` image), installing, signing in, installing a plugin and restarting work with these settings:
 
 ```yaml
 podSecurityContext:
@@ -72,7 +72,7 @@ The image starts as root and then runs Fess as the `fess` user, which limits wha
 - Without `SETUID` and `SETGID`, Fess does not start.
 - Without `CHOWN`, Fess cannot write its log files, and without `DAC_OVERRIDE`, the plugins in `fess.plugins` are not installed. The pod becomes ready in both cases.
 - Without `KILL`, Fess cannot be stopped cleanly: the pod is killed after `terminationGracePeriodSeconds`.
-- `runAsNonRoot: true` and another `runAsUser` stop the pod from starting.
+- `runAsNonRoot: true` and another `runAsUser` stop the pod from starting. So does `runAsNonRoot: true` in `podSecurityContext` or `initSecurityContext`, because `init-volume` runs as root.
 - With `readOnlyRootFilesystem: true`, the pod becomes ready, but Fess cannot write its log files or install plugins.
 
 ### Ingress
