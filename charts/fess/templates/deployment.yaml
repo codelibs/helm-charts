@@ -32,6 +32,10 @@ spec:
       automountServiceAccountToken: false
       serviceAccountName: {{ include "fess.serviceAccountName" . }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -46,7 +50,7 @@ spec:
             - -c
             - mkdir -p /data/conf /data/var && touch /data/conf/system.properties && chown -R 1001:1001 /data/conf /data/var
           securityContext:
-            runAsUser: 0
+            {{- merge (deepCopy (.Values.initSecurityContext | default dict)) (dict "runAsUser" 0) | toYaml | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /data
@@ -56,6 +60,10 @@ spec:
         - name: wait-for-search-engine
           image: {{ include "fess.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.initSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           command:
             - sh
             - -c
@@ -71,6 +79,10 @@ spec:
         - name: fess
           image: {{ include "fess.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             {{- include "fess.searchEngineEnv" . | nindent 12 }}
             - name: FESS_DICTIONARY_PATH
