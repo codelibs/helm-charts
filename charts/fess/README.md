@@ -70,6 +70,16 @@ fess:
       value: "https://fess.example.com"
 ```
 
+Behind an ingress controller, Fess sees every client at the controller's address, so login attempts are counted together: too many failed logins from one client lock out everyone for 15 minutes. List the controller as a trusted proxy under `fess.extraEnv`, so that Fess counts by the client address the controller forwards:
+
+```yaml
+    # Replace 10.244.0.10 with the address of your ingress controller Pod; list every Pod if there are several.
+    - name: FESS_CONFIG_RATE_LIMIT_TRUSTED_PROXIES
+      value: "127.0.0.1,::1,10.244.0.10"
+```
+
+Fess accepts single IP addresses only, not CIDR ranges, and a controller Pod can get a new address when it is recreated. The first time Fess ignores a forwarded header, it logs a warning that names the address of the proxy.
+
 ## The bundled OpenSearch
 
 It is one node of the [official OpenSearch chart](https://github.com/opensearch-project/helm-charts) running [`ghcr.io/codelibs/fess-opensearch`](https://github.com/codelibs/docker-fess), **with the security plugin disabled**: anything that can reach port 9200 can read and change all data. Do not expose it. The chart adds a NetworkPolicy that admits only the Fess and OpenSearch pods; it works only if your cluster's network plugin enforces NetworkPolicy.
@@ -130,7 +140,7 @@ Fess runs as a single instance; the chart has no replica setting.
 
 ## Upgrade and uninstall
 
-Read the [Fess upgrade notes](https://github.com/codelibs/docker-fess/blob/main/UPGRADING.md) and back up OpenSearch before moving to a new Fess version.
+Read the [Fess upgrade notes](https://github.com/codelibs/fess/blob/main/UPGRADING.md) and the [notes for the container image](https://github.com/codelibs/docker-fess/blob/main/UPGRADING.md), and back up OpenSearch before moving to a new Fess version. A plugin is built for one Fess version, so change the versions in `fess.plugins` together with the image.
 
 `helm uninstall fess -n fess` removes the Fess volume. The volume of the OpenSearch StatefulSet stays; delete its PersistentVolumeClaim to remove the data.
 
