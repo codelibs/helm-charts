@@ -2,7 +2,7 @@ apiVersion: v2
 name: fess
 description: Fess, an open-source enterprise search server built on OpenSearch
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "15.10.0"
 kubeVersion: ">=1.25.0-0"
 home: https://fess.codelibs.org/
