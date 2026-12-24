@@ -13,7 +13,7 @@ Deploys [Fess](https://fess.codelibs.org/) 15.10 on Kubernetes, with a single-no
 ## Install
 
 ```bash
-helm install fess oci://ghcr.io/codelibs/charts/fess --version 0.1.0 --namespace fess --create-namespace
+helm install fess oci://ghcr.io/codelibs/charts/fess --version 0.1.1 --namespace fess --create-namespace
 kubectl -n fess rollout status deployment/fess --timeout=15m
 kubectl -n fess port-forward service/fess 8080:8080
 ```

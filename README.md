@@ -11,7 +11,7 @@
 Released charts are published as OCI artifacts:
 
 ```bash
-helm install fess oci://ghcr.io/codelibs/charts/fess --version 0.1.0 --namespace fess --create-namespace
+helm install fess oci://ghcr.io/codelibs/charts/fess --version 0.1.1 --namespace fess --create-namespace
 ```
 
 See the chart's README for the settings, and in particular for what to set before using it in production.
