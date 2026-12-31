@@ -38,6 +38,8 @@ fess:
   existingSecret: fess-secrets
 ```
 
+The Pod does not start until the Secret exists. A key that is missing from it, or under another name, is ignored, except `admin-password` while Fess is exposed.
+
 `fess.adminPassword` and `fess.cipherKey` take the same two values directly. They are strings: quote them in a values file, or use `--set-string`.
 
 - The admin password applies only when Fess creates its user index. Changing it later has no effect; change the password in the admin UI.
@@ -169,6 +171,8 @@ List plugins in `fess.plugins` so that they are installed at every start. A plug
 Fess runs as a single instance; the chart has no replica setting.
 
 ## Upgrade and uninstall
+
+Changes to this chart that need action are listed in [UPGRADING.md](https://github.com/codelibs/helm-charts/blob/main/UPGRADING.md).
 
 Read the [Fess upgrade notes](https://github.com/codelibs/fess/blob/main/UPGRADING.md) and the [notes for the container image](https://github.com/codelibs/docker-fess/blob/main/UPGRADING.md), and back up OpenSearch before moving to a new Fess version. A plugin is built for one Fess version, so change the versions in `fess.plugins` together with the image.
 

@@ -54,6 +54,12 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            {{- if .Values.fess.existingSecret }}
+            # Mounted only so that the Pod waits for the Secret, see the volume.
+            - name: existing-secret
+              mountPath: /mnt/existing-secret
+              readOnly: true
+            {{- end }}
         {{- if .Values.opensearch.enabled }}
         # Only for the bundled OpenSearch. An external one may need TLS settings or
         # permissions that Fess has and this check does not.
@@ -167,6 +173,13 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- with .Values.fess.existingSecret }}
+        # Not optional: a missing Secret holds the Pod back instead of letting Fess start
+        # with the default password and cipher key. Its keys stay optional.
+        - name: existing-secret
+          secret:
+            secretName: {{ . | quote }}
+        {{- end }}
         {{- with .Values.fess.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

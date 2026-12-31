@@ -26,6 +26,7 @@ fess:
   # Use an existing Secret instead of adminPassword and cipherKey. It must hold the
   # keys "admin-password" and/or "cipher-key". "admin-password" is required when
   # Fess is exposed through an Ingress or a Service type other than ClusterIP.
+  # The Pod does not start until the Secret exists.
   existingSecret: ""
   # Plugins to install at startup, as name:version
   # (e.g. "fess-ds-wikipedia:15.10.0"). The pod needs access to maven.codelibs.org.

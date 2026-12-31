@@ -28,11 +28,11 @@ in its distribution. For production use set fess.cipherKey before the first star
 {{- $exposed := or .Values.ingress.enabled (ne .Values.service.type "ClusterIP") }}
 
 The Secret {{ .Values.fess.existingSecret }} is read for the keys "admin-password" and "cipher-key".
+The Pod does not start until the Secret exists.
 {{- if $exposed }}
-Because Fess is exposed, "admin-password" is required: the Pod does not start without it.
-A missing "cipher-key" is ignored.
+Because Fess is exposed, "admin-password" is also required. A missing "cipher-key" is ignored.
 {{- else }}
-A missing Secret, or a key under another name, is ignored.
+A missing key, or a key under another name, is ignored.
 {{- end }}
 {{- /* lookup returns nothing for "helm template" and a client dry run */}}
 {{- $secret := lookup "v1" "Secret" .Release.Namespace .Values.fess.existingSecret }}
