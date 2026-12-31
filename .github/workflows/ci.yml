@@ -47,6 +47,23 @@ jobs:
             kubectl -n fess exec -i deploy/fess -c fess -- curl -fsS -o /dev/null \
               -H 'Content-Type: application/json' -H 'Origin: http://localhost:8080' \
               --data-binary @- http://localhost:8080/api/v2/auth/login
+      - name: Crawl and search
+        run: |
+          # sample-crawl.sh of docker-fess crawls files inside the Fess image and waits for a search hit.
+          curl -fsSL -o "${RUNNER_TEMP}/sample-crawl.sh" \
+            https://raw.githubusercontent.com/codelibs/docker-fess/ef6089714a5a820f55349b0f89942cce08c3175a/sample-crawl.sh
+          # It needs an admin API token. Put one into the search engine, as install.sh of docker-fess does.
+          TOKEN="$(openssl rand -hex 20)"
+          echo "::add-mask::${TOKEN}"
+          printf '{"name":"ci","token":"%s","permissions":["Radmin-api"]}' "${TOKEN}" |
+            kubectl -n fess exec -i deploy/fess -c fess -- curl -fsS -o /dev/null \
+              -H 'Content-Type: application/json' -X PUT --data-binary @- \
+              'http://fess-search-master:9200/fess_config.access_token/_doc/ci?refresh=true'
+          kubectl -n fess port-forward service/fess 8080:8080 > /dev/null &
+          trap "kill $!" EXIT
+          curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused \
+            http://localhost:8080/api/v2/health
+          FESS_ACCESS_TOKEN="${TOKEN}" bash "${RUNNER_TEMP}/sample-crawl.sh"
       - name: Diagnostics
         if: failure()
         run: |
@@ -54,3 +71,4 @@ jobs:
           kubectl -n fess describe pods
           kubectl -n fess logs deploy/fess --all-containers --tail=200
           kubectl -n fess logs statefulset/fess-search-master --all-containers --tail=200
+          kubectl -n fess exec deploy/fess -c fess -- tail -n 200 /var/log/fess/fess-crawler.log
