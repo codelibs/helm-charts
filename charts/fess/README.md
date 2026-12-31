@@ -47,6 +47,38 @@ The Pod does not start until the Secret exists. A key that is missing from it, o
 
 The chart refuses to expose Fess (ingress, `NodePort`, `LoadBalancer`) while neither `fess.adminPassword` nor `fess.existingSecret` is set.
 
+### Volume size
+
+The search index is on the volume of the bundled OpenSearch, 8 GiB by default. Set `opensearch.persistence.size` before the first install: `helm upgrade` fails if you change it later, because Kubernetes does not allow changing the volume claim template of a StatefulSet. To grow the volume afterwards, expand its PersistentVolumeClaim (the StorageClass has to allow expansion) and leave the value as it was.
+
+### Backup
+
+The chart takes no backups, and the bundled OpenSearch is a single node.
+
+- **Settings:** the admin UI (System Info > Backup) downloads the crawl and other settings, users, `system.properties` and logs, and uploads them again. The indexed documents are not included; crawl again to restore them.
+- **Everything:** stop both pods, take a snapshot of the two volumes with the tool of your storage, then start them again:
+
+  ```bash
+  kubectl -n fess scale deployment/fess --replicas=0
+  kubectl -n fess scale statefulset/fess-search-master --replicas=0
+  # snapshot the volumes
+  kubectl -n fess scale statefulset/fess-search-master --replicas=1
+  kubectl -n fess scale deployment/fess --replicas=1
+  ```
+
+Keep the cipher key with the backup.
+
+### Time zone
+
+Fess runs in UTC, so the times of scheduled jobs are UTC. To use another time zone:
+
+```yaml
+fess:
+  extraEnv:
+    - name: TZ
+      value: Asia/Tokyo
+```
+
 ### Security context
 
 `podSecurityContext` applies to the Fess pod, `securityContext` to the `fess` container and `initSecurityContext` to its init containers. All three are empty by default. The OpenSearch pod has its own settings under `opensearch`.
@@ -188,7 +220,7 @@ The OpenSearch Service has a fixed name, so install one release per namespace.
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `fess.heapSize` | `1g` | Heap of the Fess web application; crawler jobs use additional memory |
+| `fess.heapSize` | `""` | Heap of the Fess web application; empty keeps the image default (512m). Crawler jobs use additional memory |
 | `fess.adminPassword` | `""` | Initial `admin` password |
 | `fess.cipherKey` | `""` | Encryption key for stored secrets |
 | `fess.existingSecret` | `""` | Secret with `admin-password` and/or `cipher-key`; `admin-password` is required when Fess is exposed |

@@ -93,8 +93,10 @@ spec:
             {{- include "fess.searchEngineEnv" . | nindent 12 }}
             - name: FESS_DICTIONARY_PATH
               value: {{ .Values.opensearch.enabled | ternary "/usr/share/opensearch/config/dictionary/" .Values.searchEngine.dictionaryPath | quote }}
+            {{- with .Values.fess.heapSize }}
             - name: FESS_HEAP_SIZE
-              value: {{ .Values.fess.heapSize | quote }}
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.fess.javaOpts }}
             - name: FESS_JAVA_OPTS
               value: {{ . | quote }}
