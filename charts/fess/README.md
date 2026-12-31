@@ -55,7 +55,7 @@ The search index is on the volume of the bundled OpenSearch, 8 GiB by default. S
 
 The chart takes no backups, and the bundled OpenSearch is a single node.
 
-- **Settings:** the admin UI (System Info > Backup) downloads the crawl and other settings, users, `system.properties` and logs. Upload the `.bulk` files on the same page to restore the settings and users; the logs cannot be uploaded. The indexed documents are not included; crawl again to restore them.
+- **Settings:** the admin UI (System Info > Backup) downloads the crawl and other settings, users, `system.properties` and logs. Upload the `.bulk` files on the same page to restore the settings and users; the logs cannot be uploaded. In Fess 15.10.0, an uploaded `system.properties` is applied but not written to its file, so a restart discards it. The indexed documents are not included; crawl again to restore them.
 - **Everything:** stop both pods, take a snapshot of the two volumes with the tool of your storage, then start them again:
 
   ```bash
