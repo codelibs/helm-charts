@@ -187,7 +187,7 @@ The OpenSearch Service has a fixed name, so install one release per namespace.
 | `fess.heapSize` | `1g` | Heap of the Fess web application; crawler jobs use additional memory |
 | `fess.adminPassword` | `""` | Initial `admin` password |
 | `fess.cipherKey` | `""` | Encryption key for stored secrets |
-| `fess.existingSecret` | `""` | Secret with `admin-password` and/or `cipher-key` |
+| `fess.existingSecret` | `""` | Secret with `admin-password` and/or `cipher-key`; `admin-password` is required when Fess is exposed |
 | `fess.plugins` | `[]` | Plugins to install at startup (`name:version`) |
 | `fess.javaOpts` | `""` | Extra JVM options |
 | `fess.extraEnv`, `fess.extraEnvFrom` | `[]` | Extra environment variables, e.g. `FESS_CONFIG_*` |
