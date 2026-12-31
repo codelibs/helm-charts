@@ -24,17 +24,29 @@ WARNING: no cipher key is set, so Fess encrypts stored secrets with the public k
 in its distribution. For production use set fess.cipherKey before the first start.
 {{- end }}
 {{- if .Values.fess.existingSecret }}
+{{- /* the same condition makes "admin-password" required in the Deployment */}}
+{{- $exposed := or .Values.ingress.enabled (ne .Values.service.type "ClusterIP") }}
 
 The Secret {{ .Values.fess.existingSecret }} is read for the keys "admin-password" and "cipher-key".
+{{- if $exposed }}
+Because Fess is exposed, "admin-password" is required: the Pod does not start without it.
+A missing "cipher-key" is ignored.
+{{- else }}
 A missing Secret, or a key under another name, is ignored.
+{{- end }}
 {{- /* lookup returns nothing for "helm template" and a client dry run */}}
 {{- $secret := lookup "v1" "Secret" .Release.Namespace .Values.fess.existingSecret }}
 {{- if $secret }}
 {{- $keys := default dict $secret.data }}
-{{- if not (or (hasKey $keys "admin-password") .Values.ingress.enabled (ne .Values.service.type "ClusterIP")) }}
+{{- if not (hasKey $keys "admin-password") }}
+{{- if $exposed }}
+
+WARNING: the Secret has no "admin-password", so the Pod does not start until you add it.
+{{- else }}
 
 WARNING: the Secret has no "admin-password", so the initial login is admin / admin. Log in and
 change the password now.
+{{- end }}
 {{- end }}
 {{- if not (hasKey $keys "cipher-key") }}
 
