@@ -134,6 +134,8 @@ fess:
       value: "https://fess.example.com"
 ```
 
+ingress-nginx rejects requests over 1 MiB by default, which stops larger uploads in the admin UI, such as backup files and themes. Raise `nginx.ingress.kubernetes.io/proxy-body-size` in `ingress.annotations`.
+
 Behind an ingress controller, Fess sees every client at the controller's address, so login attempts are counted together: too many failed logins from one client lock out everyone for 15 minutes. List the controller as a trusted proxy under `fess.extraEnv`, so that Fess counts by the client address the controller forwards:
 
 ```yaml
@@ -194,11 +196,12 @@ This tag replaces the chart's default, so change it when you move to a newer Fes
 
 | Data | Where | Survives a pod restart |
 |------|-------|------------------------|
-| Indexed documents, crawl settings, users, logs | OpenSearch volume | yes |
+| Indexed documents, crawl settings, users, search and crawl logs | OpenSearch volume | yes |
 | Settings saved in the admin UI (General, etc.), thumbnails | Fess volume (`persistence`) | yes |
 | Plugins and themes installed from the admin UI | container file system | **no** |
+| Log files (System Info > Log Files) | container file system | **no** |
 
-List plugins in `fess.plugins` so that they are installed at every start. A plugin that fails to download is only logged.
+List plugins in `fess.plugins` so that they are installed at every start. A plugin that fails to download is only logged. Themes cannot be listed there: install them again after the pod restarts. The main log files are also written to `kubectl logs`.
 
 Fess runs as a single instance; the chart has no replica setting.
 

@@ -22,8 +22,25 @@ jobs:
       - name: Lint and validate
         run: |
           helm lint --strict charts/fess
-          helm template fess charts/fess > rendered.yaml
-          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary < rendered.yaml
+          # The defaults render neither the Ingress, the ServiceAccount nor the external search engine.
+          validate() {
+            helm template fess charts/fess "$@" > rendered.yaml
+            docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary < rendered.yaml
+          }
+          validate
+          validate --set ingress.enabled=true --set fess.existingSecret=fess-secrets
+          validate --set serviceAccount.create=true --set persistence.enabled=false
+          validate --set opensearch.enabled=false --set searchEngine.url=https://opensearch.example.com:9200 \
+            --set searchEngine.username=fess --set searchEngine.password=dummy
+      - name: Check the version in the install commands
+        run: |
+          version="$(awk '/^version:/ {print $2}' charts/fess/Chart.yaml)"
+          for readme in README.md charts/fess/README.md; do
+            if ! grep -qF -- "--version ${version} " "${readme}"; then
+              echo "${readme} does not install chart version ${version}." >&2
+              exit 1
+            fi
+          done
       - name: Refuse to expose the default admin login
         run: |
           if helm template fess charts/fess --set ingress.enabled=true > /dev/null 2>&1; then
@@ -47,7 +64,7 @@ jobs:
             kubectl -n fess exec -i deploy/fess -c fess -- curl -fsS -o /dev/null \
               -H 'Content-Type: application/json' -H 'Origin: http://localhost:8080' \
               --data-binary @- http://localhost:8080/api/v2/auth/login
-      - name: Crawl and search
+      - name: Crawl, search and save a setting
         run: |
           # sample-crawl.sh of docker-fess crawls files inside the Fess image and waits for a search hit.
           curl -fsSL --retry 3 --retry-all-errors -o "${RUNNER_TEMP}/sample-crawl.sh" \
@@ -64,6 +81,15 @@ jobs:
           curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused \
             http://localhost:8080/api/v2/health
           FESS_ACCESS_TOKEN="${TOKEN}" bash "${RUNNER_TEMP}/sample-crawl.sh"
+          # A setting saved in the admin UI has to end up in the file on the volume.
+          api() {
+            curl -fsS -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
+              "$@" http://localhost:8080/api/admin/general
+          }
+          setting="$(api | jq -c '.response.setting | .notification_login = "saved-by-ci"')"
+          api -X PUT --data-binary "${setting}" -o /dev/null
+          kubectl -n fess exec deploy/fess -c fess -- \
+            grep -x 'notification\.login=saved-by-ci' /opt/fess/system.properties
       - name: Diagnostics
         if: failure()
         run: |
