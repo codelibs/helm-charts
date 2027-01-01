@@ -9,6 +9,12 @@ URL:
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
 {{- end }}
 {{- else }}
+{{- if ne .Values.service.type "ClusterIP" }}
+
+The Service is of type {{ .Values.service.type }}. To see its address:
+
+  kubectl -n {{ .Release.Namespace }} get service {{ include "fess.fullname" . }}
+{{- end }}
 
 Open it through a port forward, then visit http://localhost:8080/ (admin UI: /admin):
 
