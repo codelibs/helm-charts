@@ -11,9 +11,10 @@ image:
 imagePullSecrets: []
 
 fess:
-  # JVM heap of the Fess web application. The crawler, suggest and thumbnail jobs
-  # run as separate JVMs, so the pod needs noticeably more memory than this.
-  heapSize: 1g
+  # JVM heap of the Fess web application, e.g. "1g". Empty keeps the default of the
+  # Fess image (512m). The crawler, suggest and thumbnail jobs run as separate JVMs,
+  # so the pod needs noticeably more memory than this.
+  heapSize: ""
   # Initial password of the "admin" user, at most 72 bytes. It applies only when Fess
   # creates its user index, that is on the first start. Empty means "admin", which
   # Fess asks you to change at the first login.
