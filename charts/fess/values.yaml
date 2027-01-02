@@ -53,8 +53,9 @@ searchEngine:
   dictionaryPath: /usr/share/opensearch/config/dictionary/
 
 persistence:
-  # Keeps the settings saved in the admin UI (system.properties) and the files Fess
-  # writes at run time, such as thumbnails. Without it they are lost with the pod.
+  # Keeps the settings saved in the admin UI (system.properties), the themes installed
+  # there and the files Fess writes at run time, such as thumbnails. Without it they
+  # are lost with the pod.
   enabled: true
   size: 5Gi
   storageClass: ""
@@ -93,7 +94,8 @@ resources:
 # The fess container has to start as root; see "Security context" in README.md.
 podSecurityContext: {}
 securityContext: {}
-# The init-volume init container has runAsUser: 0 unless this sets another one.
+# Unless this sets a runAsUser, the init-volume init container runs as 0 and
+# init-themes as 1001.
 initSecurityContext: {}
 
 podAnnotations: {}

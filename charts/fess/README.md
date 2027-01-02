@@ -198,10 +198,13 @@ This tag replaces the chart's default, so change it when you move to a newer Fes
 |------|-------|------------------------|
 | Indexed documents, crawl settings, users, search and crawl logs | OpenSearch volume | yes |
 | Settings saved in the admin UI (General, etc.), thumbnails | Fess volume (`persistence`) | yes |
-| Plugins and themes installed from the admin UI | container file system | **no** |
+| Themes installed from the admin UI (chart 0.3.0 or later) | Fess volume (`persistence`) | yes |
+| Plugins installed from the admin UI | container file system | **no** |
 | Log files (System Info > Log Files) | container file system | **no** |
 
-List plugins in `fess.plugins` so that they are installed at every start. A plugin that fails to download is only logged. Themes cannot be listed there: install them again after the pod restarts. The main log files are also written to `kubectl logs`.
+List plugins in `fess.plugins` so that they are installed at every start. A plugin that fails to download is only logged. The main log files are also written to `kubectl logs`.
+
+Since chart 0.3.0, the chart mounts the Fess volume on `/usr/share/fess/app/themes` and copies the themes of the image to it at every start, so they follow the image. A theme you installed stays as it is: after moving to a new Fess version, install the theme version that matches it.
 
 Fess runs as a single instance; the chart has no replica setting.
 
@@ -213,7 +216,7 @@ Read the [Fess upgrade notes](https://github.com/codelibs/fess/blob/main/UPGRADI
 
 `helm uninstall fess -n fess` removes the Fess volume. The volume of the OpenSearch StatefulSet stays; delete its PersistentVolumeClaim to remove the data.
 
-If you install again while that volume exists, Fess uses the data in it: the previous `admin` password stays in effect and a new `fess.adminPassword` is ignored. Set the same cipher key as before, or stored secrets can no longer be decrypted. Settings saved under System > General were on the Fess volume and have to be entered again.
+If you install again while that volume exists, Fess uses the data in it: the previous `admin` password stays in effect and a new `fess.adminPassword` is ignored. Set the same cipher key as before, or stored secrets can no longer be decrypted. Settings saved under System > General and the themes you installed were on the Fess volume: enter the settings and install the themes again.
 
 ## A second release
 
