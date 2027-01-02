@@ -1,5 +1,11 @@
 # Upgrading
 
+## fess chart 0.3.0
+
+Themes installed from the admin UI are now kept on the Fess volume. Themes installed with an earlier chart version were in the container file system and are gone after the upgrade: install them again.
+
+The volume is mounted on `/usr/share/fess/app/themes`. If `fess.extraVolumeMounts` mounts something on that path, remove it before the upgrade: Kubernetes rejects two mounts on one path.
+
 ## fess chart 0.2.0
 
 `fess.heapSize` is now empty by default, so the Fess web application uses the heap of its image, 512m; earlier versions set 1g. To keep 1g, set `fess.heapSize: 1g`.

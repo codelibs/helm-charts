@@ -64,6 +64,9 @@ jobs:
             kubectl -n fess exec -i deploy/fess -c fess -- curl -fsS -o /dev/null \
               -H 'Content-Type: application/json' -H 'Origin: http://localhost:8080' \
               --data-binary @- http://localhost:8080/api/v2/auth/login
+          # The volume mounted on the themes directory has to hold the themes of the image.
+          kubectl -n fess exec deploy/fess -c fess -- sh -c \
+            'grep -q " /usr/share/fess/app/themes " /proc/mounts && test -f /usr/share/fess/app/themes/bootstrap/theme.yml'
       - name: Crawl, search and save a setting
         run: |
           # sample-crawl.sh of docker-fess crawls files inside the Fess image and waits for a search hit.

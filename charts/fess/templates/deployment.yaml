@@ -48,7 +48,7 @@ spec:
           command:
             - sh
             - -c
-            - mkdir -p /data/conf /data/var && touch /data/conf/system.properties && chown -R 1001:1001 /data/conf /data/var
+            - mkdir -p /data/conf /data/var /data/themes && touch /data/conf/system.properties && chown -R 1001:1001 /data/conf /data/var /data/themes
           securityContext:
             {{- merge (deepCopy (.Values.initSecurityContext | default dict)) (dict "runAsUser" 0) | toYaml | nindent 12 }}
           volumeMounts:
@@ -60,6 +60,26 @@ spec:
               mountPath: /mnt/existing-secret
               readOnly: true
             {{- end }}
+        # The volume mounted on the themes directory hides the themes of the image, so copy
+        # them to it at every start, which also updates them with the image.
+        - name: init-themes
+          image: {{ include "fess.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -ec
+            - |
+              for theme in /usr/share/fess/app/themes/*/; do
+                [ -d "$theme" ] || continue
+                theme="${theme%/}"
+                rm -rf "/data/themes/${theme##*/}"
+                cp -R "$theme" /data/themes/
+              done
+          securityContext:
+            {{- merge (deepCopy (.Values.initSecurityContext | default dict)) (dict "runAsUser" 1001) | toYaml | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
         {{- if .Values.opensearch.enabled }}
         # Only for the bundled OpenSearch. An external one may need TLS settings or
         # permissions that Fess has and this check does not.
@@ -164,6 +184,10 @@ spec:
             - name: data
               mountPath: /var/lib/fess
               subPath: var
+            # Themes installed from the admin UI.
+            - name: data
+              mountPath: /usr/share/fess/app/themes
+              subPath: themes
             {{- with .Values.fess.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
